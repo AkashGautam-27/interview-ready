@@ -29,17 +29,7 @@
 
 ## Architecture Overview
 
-```mermaid
-flowchart LR
-    U["Browser (React 19 + Vite)"] -->|Axios + Cookies| API["Express 5 API (:3000)"]
-    API -->|JWT Check + Blacklist| MW["Auth Middleware"]
-    API -->|Memory Upload (3MB)| MUL["Multer + pdf-parse"]
-    API -->|Mongoose 9| DB[("MongoDB")]
-    API -->|Structured JSON| AI["Google Gemini (@google/genai)"]
-    API -->|HTML to A4 PDF| PUP["Puppeteer"]
-```
-
----
+![Interview ready Architecture](./client/public/interview-ready.png)
 
 ## Tech Stack
 
