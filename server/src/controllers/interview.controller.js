@@ -9,9 +9,25 @@ import interviewReportModel from "../models/interviewReport.model.js"
  * @description Controller to generate interview report based on user self description, resume and job description.
  */
 async function generateInterViewReportController(req, res) {
-    const pdfData = await (new PDFParse(Uint8Array.from(req.file.buffer))).getText();
-    const resumeContent = pdfData?.text ?? pdfData;
     const { selfDescription, jobDescription } = req.body
+
+    if (!jobDescription?.trim()) {
+        return res.status(400).json({
+            message: "Job description is required."
+        })
+    }
+
+    if (!req.file && !selfDescription?.trim()) {
+        return res.status(400).json({
+            message: "Please provide either a resume file or a self description."
+        })
+    }
+
+    let resumeContent = ""
+    if (req.file) {
+        const pdfData = await (new PDFParse(Uint8Array.from(req.file.buffer))).getText();
+        resumeContent = pdfData?.text ?? pdfData;
+    }
 
     const interViewReportByAi = await generateInterviewReport({
         resume: resumeContent,

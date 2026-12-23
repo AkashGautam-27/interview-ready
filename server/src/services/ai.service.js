@@ -1,11 +1,42 @@
 import { GoogleGenAI } from "@google/genai"
 import { z } from "zod"
-import { zodToJsonSchema } from "zod-to-json-schema"
 import puppeteer from "puppeteer"
 
 const ai = new GoogleGenAI({
     apiKey: process.env.GOOGLE_GENAI_API_KEY
 })
+
+const GEMINI_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+]
+
+async function generateJsonContent({ prompt, schema }) {
+    const jsonSchema = z.toJSONSchema(schema)
+    let lastError
+
+    for (const model of GEMINI_MODELS) {
+        try {
+            const response = await ai.models.generateContent({
+                model,
+                contents: prompt,
+                config: {
+                    responseMimeType: "application/json",
+                    responseJsonSchema: jsonSchema,
+                }
+            })
+            return JSON.parse(response.text)
+        } catch (err) {
+            lastError = err
+            const isRetryable = err?.status === 503 || err?.status === 429
+            if (!isRetryable) throw err
+            console.warn(`Model ${model} unavailable (${err.status}), trying next fallback...`)
+        }
+    }
+
+    throw lastError
+}
 
 
 const interviewReportSchema = z.object({
@@ -41,16 +72,7 @@ export async function generateInterviewReport({ resume, selfDescription, jobDesc
                         Job Description: ${jobDescription}
 `
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: zodToJsonSchema(interviewReportSchema),
-        }
-    })
-
-    return JSON.parse(response.text)
+    return generateJsonContent({ prompt, schema: interviewReportSchema })
 
 
 }
@@ -95,17 +117,7 @@ export async function generateResumePdf({ resume, selfDescription, jobDescriptio
                         The resume should not be so lengthy, it should ideally be 1-2 pages long when converted to PDF. Focus on quality rather than quantity and make sure to include all the relevant information that can increase the candidate's chances of getting an interview call for the given job description.
                     `
 
-    const response = await ai.models.generateContent({
-        model: "gemini-3-flash-preview",
-        contents: prompt,
-        config: {
-            responseMimeType: "application/json",
-            responseSchema: zodToJsonSchema(resumePdfSchema),
-        }
-    })
-
-
-    const jsonContent = JSON.parse(response.text)
+    const jsonContent = await generateJsonContent({ prompt, schema: resumePdfSchema })
 
     const pdfBuffer = await generatePdfFromHtml(jsonContent.html)
 
